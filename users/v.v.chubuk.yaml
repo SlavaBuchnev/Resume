@@ -1,0 +1,35 @@
+ru:
+  name: "Чубук Владислав"
+  title: "JAVA-СКРИПТЕЗЕР"
+  contacts:
+    - "+7(999)000-00-00"
+    - "vladick@notexample.com"
+
+  blocks:
+    about:
+      type: text
+      title: "ОБО МНЕ"
+      data: "Короткий текст о себе"
+    experience:
+      type: experience
+      title: "ОПЫТ РАБОТЫ"
+      data:
+        - company: "ООО Тмывбабла"
+          role: "Java-скриптезер"
+          date: "январь 2023 – настоящее время"
+          points:
+            - "Разработал микросервисы на JS."
+    skills:
+      type: skills
+      title: "НАВЫКИ"
+      data:
+        - category: "ОЫ"
+          list: "gin, gorm"
+
+templates:
+  google-classic:
+    center: [about]
+    left: [experience]
+    right: [skills]
+  harvard:
+    center: [about, experience, skills]
