@@ -21,12 +21,11 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
-          repository: ${{ github.event.pull_request.head.repo.full_name }}  # ← для форков! брать из форка
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
 
       - name: Setup Typst
         uses: typst-community/setup-typst@v3
 
-      # ШАГ 3: заменяем tj-actions/changed-files на dorny/paths-filter
       - name: Get changed files
         id: changed-files
         uses: dorny/paths-filter@v3
