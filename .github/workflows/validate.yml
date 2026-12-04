@@ -1,7 +1,6 @@
 name: Validate PR
-
 on:
-  pull_request:
+  pull_request_target:
     branches: [main]
 
 permissions:
@@ -22,15 +21,16 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
 
       - name: Setup Typst
         uses: typst-community/setup-typst@v3
 
       - name: Get changed files
         id: changed-files
-        uses: tj-actions/changed-files@v44
+        uses: dorny/paths-filter@v3
         with:
-          files_yaml: |
+          filters: |
             typ:
               - '**/*.typ'
               - 'build.py'
@@ -39,12 +39,12 @@ jobs:
 
       - name: Build resumes
         run: |
-          if [[ "${{ steps.changed-files.outputs.typ_any_changed }}" == "true" ]]; then
+          if [[ "${{ steps.changed-files.outputs.typ }}" == "true" ]]; then
             echo "🔧 Изменены файлы шаблонов или скрипт сборки (.typ / build.py). Пересобираем ВСЁ."
             python build.py build
-          elif [[ "${{ steps.changed-files.outputs.yml_any_changed }}" == "true" ]]; then
+          elif [[ "${{ steps.changed-files.outputs.yml }}" == "true" ]]; then
             echo "📄 Изменены только файлы резюме. Собираем только их."
-            python build.py build --filter ${{ steps.changed-files.outputs.yml_all_changed_files }}
+            python build.py build --filter ${{ steps.changed-files.outputs.yml_files }}
           else
             echo "ℹ️ Значимых файлов (yml/typ) не изменено. Сборка не требуется."
           fi
@@ -55,7 +55,7 @@ jobs:
         with:
           name: preview-pdfs
           path: '_site/*/*.pdf'
-          
+
       - name: Comment on PR
         if: success()
         uses: marocchino/sticky-pull-request-comment@v2
@@ -63,10 +63,9 @@ jobs:
           header: pdf-preview
           message: |
             ✅ **Сборка прошла успешно!**
-            
             🔗 [Скачать собранные PDF-файлы](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})
-            *(Если менялись файлы резюме (.yaml), здесь только они. Если менялись шаблоны — тут все PDF).*
-            
+            _(Если менялись файлы резюме (.yaml), здесь только они. Если менялись шаблоны — тут все PDF)._
+
       - name: Comment on PR with error
         if: failure()
         uses: marocchino/sticky-pull-request-comment@v2
