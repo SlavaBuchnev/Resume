@@ -1,0 +1,99 @@
+# ==========================================
+# ПРИМЕР ЗАПОЛНЕНИЯ: пользователь example
+# Показывает все возможности формата:
+#   - несколько блоков разных типов (включая text)
+#   - два шаблона с разной раскладкой одних и тех же блоков
+# ==========================================
+
+ru:
+  name: "Владислав Красноштанов"
+  title: "BACKEND-РАЗРАБОТЧИК"
+
+  contacts:
+    - "+7(964)120-90-17"
+    - "vladislav4355@gmail.com"
+    - "tg: @mist3red"
+    - "github.com/mist3red"
+    - "Иркутск"
+
+  blocks:
+    about:
+      type: text
+      title: "ОБО МНЕ"
+      data: "Backend-разработчик на языке Python. Готов к изучению нового и обучению. Открыт к предложениям на позиции Junior Backend."
+
+    experience:
+      type: experience
+      title: "ОПЫТ РАБОТЫ"
+      data:
+        - company: "ГК “Форус”"
+          role: "Программист"
+          date: "декабрь 2025 - февраль 2026"
+          points:
+            - "Разработал итоговый проект “Автошкола” по завершению прохождения практики."
+
+    projects:
+      type: projects
+      title: "ПРОЕКТЫ"
+      data:
+        - name: "Автошкола"
+          type: "Учебный проект (1C)"
+          link: "https://github.com/mist3red/Autoschool-1C"
+          points:
+            - "Создание списков договоров и платежей."
+            - "Просмотр отчётов и статистики."
+            - "Автоматизация ручной работы."
+
+        - name: "Обработка больших объёмов данных"
+          type: "Учебный проект (Python)"
+          link: "https://github.com/mist3red/BigDataIMIT"
+          points:
+            - "Исследование данных многомерным статистическим анализом."
+            - "Классификация случайным лесом/градиентным бустингом."
+            - "Классификация глубоким обучением."
+
+    education:
+      type: education
+      title: "ОБРАЗОВАНИЕ"
+      data:
+        - institution: "Иркутский Государственный Университет"
+          date: "сентябрь 2022 – июль 2026"
+          degree: "Прикладная математика и информатика, Бакалавриат"
+        - institution: "Иркутский Государственный Университет"
+          date: "сентябрь 2026 – июль 2028"
+          degree: "Цифровая бизнес-аналитика, Магистратура"
+
+    portfolio:
+      type: portfolio
+      title: "ПОРТФОЛИО"
+      data: "https://github.com/mist3red"
+
+    skills:
+      type: skills
+      title: "НАВЫКИ"
+      data:
+        - category: "Python"
+          list: "Pandas, Numpy, pytest, pyTelegramBotAPI"
+        - category: "1C"
+          list: ""
+        - category: "SQL"
+          list: "PostgreSQL"
+        - category: "Golang"
+          list: ""
+        - category: "Java"
+          list: ""
+        - category: "Git"
+          list: ""
+        - category: "Scala"
+          list: ""
+
+# Одни и те же блоки раскладываются по-разному в каждом шаблоне.
+# google-classic — две колонки, harvard — одна колонка на всю ширину.
+templates:
+  google-classic:
+    center: [about]
+    left: [experience, projects, education]
+    right: [portfolio, skills]
+
+  harvard:
+    center: [about, education, experience, projects, portfolio, skills]
