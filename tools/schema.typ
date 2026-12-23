@@ -37,6 +37,59 @@
 #let column-names = ("center", "left", "right")
 #let reserved-root-fields = ("templates",)
 
+// Допустимые пользовательские настройки шаблона (templates.<name>.settings).
+// Не все ключи используются в каждом шаблоне — конкретный шаблон сам решает,
+// какие из них применять через свой словарь defaults.
+#let settings-schema = (
+  page: (
+    paper: str,
+    margin: (
+      left: str,
+      right: str,
+      top: str,
+      bottom: str,
+    ),
+  ),
+  text: (
+    font: str,
+    size: str,
+    justify: (str, bool),
+    leading: str,
+  ),
+  colors: (
+    link: str,
+    heading: str,
+    header-line: str,
+    section-line: str,
+  ),
+  header: (
+    name-size: str,
+    title-size: str,
+    contacts-size: str,
+    spacing-after-name: str,
+    spacing-after-title: str,
+    spacing-after-contacts: str,
+    grid-columns: array,
+    grid-gutter: str,
+    line-stroke: str,
+    line-spacing-after: str,
+  ),
+  section: (
+    heading-size: str,
+    spacing-above: str,
+    spacing-below: str,
+    line-stroke: str,
+    line-spacing-before: str,
+    line-spacing-after: str,
+    entry-spacing: str,
+    block-spacing: str,
+  ),
+  layout: (
+    columns: array,
+    gutter: str,
+  ),
+)
+
 // ==========================================
 // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
 // ==========================================
@@ -157,6 +210,48 @@
   (type: block-type, title: title, data: data)
 }
 
+// Проверка одного значения настроек (ожидаемый тип может быть одним или несколькими)
+#let validate-settings-value(val, expected, path) = {
+  let expected-types = if type(expected) == array { expected } else { (expected,) }
+  if type(val) not in expected-types {
+    fail(path + ": ожидался " + expected-types.map(type-name).join(" или ") + ", получен " + type-name(type(val)))
+  }
+  if type(val) == str and val.trim() == "" {
+    fail(path + ": значение не может быть пустым")
+  }
+  if type(val) == array {
+    for i in range(val.len()) {
+      let item = val.at(i)
+      if type(item) != str {
+        fail(path + "[" + str(i) + "]: ожидалась строка, получено " + type-name(type(item)))
+      }
+      if item.trim() == "" {
+        fail(path + "[" + str(i) + "]: строка не может быть пустой")
+      }
+    }
+  }
+}
+
+// Рекурсивная проверка блока settings (известные ключи и типы, частичное заполнение разрешено)
+#let validate-settings(raw, schema, path) = {
+  if type(raw) != dictionary {
+    fail(path + ": settings должен быть словарём")
+  }
+  for key in raw.keys() {
+    if key not in schema {
+      fail(path + ": неизвестная настройка '" + key + "'. Допустимые: " + schema.keys().join(", "))
+    }
+    let val = raw.at(key)
+    let expected = schema.at(key)
+    let key-path = path + "." + key
+    if type(expected) == dictionary {
+      validate-settings(val, expected, key-path)
+    } else {
+      validate-settings-value(val, expected, key-path)
+    }
+  }
+}
+
 // Проверка метаданных секции языка (name, title, contacts)
 #let validate-meta(raw, path) = {
   for key in raw.keys() {
@@ -228,9 +323,10 @@
     fail(layout-path + ": раскладка должна быть словарём колонок (center / left / right)")
   }
 
+  let known-keys = column-names + ("settings",)
   for key in raw.keys() {
-    if key not in column-names {
-      fail(layout-path + ": неизвестная колонка '" + key + "'. Допустимые: " + column-names.join(", "))
+    if key not in known-keys {
+      fail(layout-path + ": неизвестный ключ '" + key + "'. Допустимые: " + known-keys.join(", "))
     }
   }
   if raw.len() == 0 {
@@ -265,6 +361,13 @@
 
   if used.len() == 0 {
     fail(layout-path + ": не указано ни одного блока")
+  }
+
+  // Опциональные пользовательские настройки шаблона
+  let settings = raw.at("settings", default: none)
+  if settings != none {
+    validate-settings(settings, settings-schema, layout-path + ".settings")
+    layout.insert("settings", settings)
   }
 
   layout
@@ -355,6 +458,7 @@
 
   let lang-data = config.langs.at(lang)
   let layout = config.templates.at(template)
+  let settings = layout.at("settings", default: (:))
 
   let columns = (center: (), left: (), right: ())
   for column in column-names {
@@ -367,6 +471,7 @@
 
   (
     meta: lang-data.meta + (lang: lang),
+    settings: settings,
     center: columns.center,
     left: columns.left,
     right: columns.right,
