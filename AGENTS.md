@@ -123,7 +123,11 @@ typst compile tools/main.typ output.pdf --root . \
 - **Push в `main`** → `.github/workflows/deploy.yml`: `python build.py build`, публикация `_site/`
   на GitHub Pages (permissions: pages + id-token). Сайт: `slavabuchnev.github.io/Resume`.
 - **Pull Request в `main`** → `.github/workflows/validate.yml`: типизированная сборка
-  (всё / только изменённые `users/*.yaml`), артефакты PDF, комментарий в PR.
+  (всё / только изменённые `users/*.yaml`), артефакт `_site/` (`preview-site`) и артефакты PDF.
+- **Превью PR** → `.github/workflows/preview-deploy.yml` (`workflow_run` после `validate.yml`):
+  деплоит `_site/` на Netlify (`resume-preview`) с alias `pr-<номер>`, оставляет
+  sticky-комментарь со ссылкой `https://pr-<номер>--resume-preview.netlify.app`. При закрытии/мердже
+  PR удаляет deploy через Netlify API. Требует секретов `NETLIFY_SITE_ID` и `NETLIFY_AUTH_TOKEN`.
 
 ## Замечания по безопасности
 

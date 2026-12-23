@@ -3,6 +3,7 @@ name: Validate PR
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, closed]
 
 permissions:
   contents: read
@@ -33,6 +34,7 @@ jobs:
               - 'users/*.yaml'
 
       - name: Build resumes
+        if: github.event.action != 'closed'
         run: |
           if [[ "${{ steps.changed-files.outputs.typ_any_changed }}" == "true" ]]; then
             echo "🔧 Изменены файлы шаблонов или скрипт сборки (.typ / build.py). Пересобираем ВСЁ."
@@ -44,29 +46,17 @@ jobs:
             echo "ℹ️ Значимых файлов (yml/typ) не изменено. Сборка не требуется."
           fi
 
+      - name: Upload full site for preview
+        if: success() && github.event.action != 'closed'
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-site
+          path: '_site'
+          include-hidden-files: true
+
       - name: Upload PDFs for review
-        if: success()
+        if: success() && github.event.action != 'closed'
         uses: actions/upload-artifact@v4
         with:
           name: preview-pdfs
           path: '_site/*/*.pdf'
-          
-      # - name: Comment on PR
-      #   if: success()
-      #   uses: marocchino/sticky-pull-request-comment@v2
-      #   with:
-      #     header: pdf-preview
-      #     message: |
-      #       ✅ **Сборка прошла успешно!**
-            
-      #       🔗 [Скачать собранные PDF-файлы](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})
-      #       *(Если менялись файлы резюме (.yaml), здесь только они. Если менялись шаблоны — тут все PDF).*
-            
-      # - name: Comment on PR with error
-      #   if: failure()
-      #   uses: marocchino/sticky-pull-request-comment@v2
-      #   with:
-      #     header: pdf-preview
-      #     message: |
-      #       ❌ **Ошибка при сборке!**
-      #       Проверьте логи: [Перейти к логам](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})

@@ -106,3 +106,29 @@ typst compile tools/main.typ output.pdf --root . \
 ## ⚙️ CI/CD
 * **При пуше в `main`** срабатывает `deploy.yml`: собирает все PDF, генерирует `resumes.json` и публикует сайт на GitHub Pages.
 * **При создании Pull Request** срабатывает `validate.yml`: проверяет, что новые файлы резюме корректны и не ломают сборку (благодаря валидации в `tools/schema.typ`).
+
+## 🌐 Превью для Pull Request
+Для каждого PR собирается временная версия сайта и публикуется на Netlify. Ссылка приходит в sticky-комментарий в PR и обновляется при каждом пуше.
+
+URL имеет вид:
+```
+https://pr-<номер-pr>--resume-preview.netlify.app
+```
+
+Превью действует до закрытия или мерджа PR, после чего deploy удаляется автоматически.
+
+### Настройка (делается один раз владельцем репозитория)
+1. В Netlify Dashboard нажать **Add new site** → **Deploy manually** и создать сайт с именем `resume-preview`.
+2. На странице **Site settings** → **General** скопировать **Site ID**.
+3. В настройках аккаунта Netlify (**User settings** → **Applications** → **Personal access tokens**) создать токен.
+4. Добавить в GitHub Secrets репозитория:
+   - `NETLIFY_SITE_ID`
+   - `NETLIFY_AUTH_TOKEN`
+
+### Как это работает
+- `.github/workflows/validate.yml` запускается на `pull_request` (включая `closed`) и загружает собранный `_site/` как артефакт `preview-site`.
+- `.github/workflows/preview-deploy.yml` срабатывает по `workflow_run` после успешного `Validate PR`:
+  - если PR открыт — деплоит `_site/` на Netlify с alias `pr-<номер>` и оставляет sticky-комментарий со ссылкой;
+  - если PR закрыт/смерджен — удаляет deploy через Netlify API и обновляет комментарий.
+
+Это безопасно для PR из форков: публикация выполняется из доверенного контекста `workflow_run`, а не из самого PR-workflow.
