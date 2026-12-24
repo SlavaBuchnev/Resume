@@ -4,17 +4,11 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, closed]
-  workflow_run:
-    workflows: ["Validate PR"]
-    types: [completed]
 
 permissions:
   contents: read
   pull-requests: write
   actions: read
-
-env:
-  SITE_NAME: resume-preview
 
 jobs:
   validate:
@@ -68,94 +62,3 @@ jobs:
           name: preview-pdfs
           path: '_site/*/*.pdf'
 
-  preview:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Determine PR number and branch
-        id: pr
-        run: |
-          PR_NUMBER=$(echo '${{ toJson(github.event.workflow_run.pull_requests) }}' | jq -r '.[0].number // empty')
-          PR_BRANCH=$(echo '${{ toJson(github.event.workflow_run.pull_requests) }}' | jq -r '.[0].head.ref // empty')
-          if [ -z "$PR_NUMBER" ]; then
-            echo "No PR number found in workflow_run payload. Skipping."
-            exit 0
-          fi
-          echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "branch=$PR_BRANCH" >> "$GITHUB_OUTPUT"
-
-      - name: Check PR state
-        if: steps.pr.outputs.number != ''
-        id: state
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          STATE=$(gh pr view ${{ steps.pr.outputs.number }} --repo ${{ github.repository }} --json state --jq '.state')
-          echo "state=$STATE" >> "$GITHUB_OUTPUT"
-
-      - name: Download preview site
-        if: steps.pr.outputs.number != '' && steps.state.outputs.state == 'OPEN'
-        uses: actions/download-artifact@v4
-        with:
-          name: preview-site
-          path: _site
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Install Netlify CLI
-        if: steps.pr.outputs.number != '' && steps.state.outputs.state == 'OPEN'
-        run: npm install -g netlify-cli
-
-      - name: Deploy to Netlify
-        if: steps.pr.outputs.number != '' && steps.state.outputs.state == 'OPEN'
-        id: deploy
-        env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
-        run: |
-          netlify deploy --dir=_site --alias=pr-${{ steps.pr.outputs.number }} --json
-
-      - name: Comment preview link
-        if: steps.pr.outputs.number != '' && steps.state.outputs.state == 'OPEN'
-        uses: marocchino/sticky-pull-request-comment@v2
-        with:
-          number: ${{ steps.pr.outputs.number }}
-          header: netlify-preview
-          message: |
-            🌐 **Превью сайта для этого PR**
-
-            URL: https://pr-${{ steps.pr.outputs.number }}--${{ env.SITE_NAME }}.netlify.app
-
-            Ветка: `${{ steps.pr.outputs.branch }}` ([смотреть изменения](https://github.com/${{ github.repository }}/tree/${{ steps.pr.outputs.branch }}))
-
-            Ссылка обновляется при каждом пуше в ветку PR. Действует до закрытия или мерджа PR.
-
-      - name: Cleanup Netlify preview
-        if: steps.pr.outputs.number != '' && steps.state.outputs.state != 'OPEN'
-        env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
-        run: |
-          PR_NUMBER="${{ steps.pr.outputs.number }}"
-          echo "Looking up Netlify deploy for PR: $PR_NUMBER"
-          DEPLOY_ID=$(curl -s -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
-            "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID/deploys" | \
-            jq -r --arg url "https://pr-$PR_NUMBER--" '.[] | select(.url | startswith($url)) | .id' | head -n1)
-          if [ -n "$DEPLOY_ID" ]; then
-            curl -s -X DELETE -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
-              "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID/deploys/$DEPLOY_ID"
-            echo "Deleted Netlify deploy $DEPLOY_ID for PR $PR_NUMBER"
-          else
-            echo "No Netlify deploy found for PR $PR_NUMBER"
-          fi
-
-      - name: Update comment on cleanup
-        if: steps.pr.outputs.number != '' && steps.state.outputs.state != 'OPEN'
-        uses: marocchino/sticky-pull-request-comment@v2
-        with:
-          number: ${{ steps.pr.outputs.number }}
-          header: netlify-preview
-          message: |
-            🧹 **Превью для этого PR удалено.**
-
-            Ссылка больше не обновляется. PDF-артефакты остаются доступными в истории прогонов Actions в течение срока хранения артефактов репозитория.
