@@ -11,22 +11,24 @@ permissions:
   actions: read
 
 env:
-  SITE_NAME: resume-preview
+  SITE_NAME: pre-resume
 
 jobs:
   preview:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Determine PR number
+      - name: Determine PR number and branch
         id: pr
         run: |
           PR_NUMBER=$(echo '${{ toJson(github.event.workflow_run.pull_requests) }}' | jq -r '.[0].number // empty')
+          PR_BRANCH=$(echo '${{ toJson(github.event.workflow_run.pull_requests) }}' | jq -r '.[0].head.ref // empty')
           if [ -z "$PR_NUMBER" ]; then
             echo "No PR number found in workflow_run payload. Skipping."
             exit 0
           fi
           echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "branch=$PR_BRANCH" >> "$GITHUB_OUTPUT"
 
       - name: Check PR state
         if: steps.pr.outputs.number != ''
@@ -69,6 +71,8 @@ jobs:
             🌐 **Превью сайта для этого PR**
 
             URL: https://pr-${{ steps.pr.outputs.number }}--${{ env.SITE_NAME }}.netlify.app
+
+            Ветка: `${{ steps.pr.outputs.branch }}` ([смотреть изменения](https://github.com/${{ github.repository }}/tree/${{ steps.pr.outputs.branch }}))
 
             Ссылка обновляется при каждом пуше в ветку PR. Действует до закрытия или мерджа PR.
 

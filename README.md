@@ -126,9 +126,11 @@ https://pr-<номер-pr>--resume-preview.netlify.app
    - `NETLIFY_AUTH_TOKEN`
 
 ### Как это работает
-- `.github/workflows/validate.yml` запускается на `pull_request` (включая `closed`) и загружает собранный `_site/` как артефакт `preview-site`.
-- `.github/workflows/preview-deploy.yml` срабатывает по `workflow_run` после успешного `Validate PR`:
-  - если PR открыт — деплоит `_site/` на Netlify с alias `pr-<номер>` и оставляет sticky-комментарий со ссылкой;
+`.github/workflows/validate.yml` содержит два job:
+
+- **job `validate`** запускается на `pull_request` (включая `closed`): собирает резюме и загружает `_site/` как артефакт `preview-site`.
+- **job `preview`** запускается по `workflow_run` после успешного `Validate PR`:
+  - если PR открыт — деплоит `_site/` на Netlify с alias `pr-<номер>` и оставляет sticky-комментарий со ссылкой и названием ветки;
   - если PR закрыт/смерджен — удаляет deploy через Netlify API и обновляет комментарий.
 
 Это безопасно для PR из форков: публикация выполняется из доверенного контекста `workflow_run`, а не из самого PR-workflow.
