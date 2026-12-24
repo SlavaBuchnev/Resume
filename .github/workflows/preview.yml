@@ -11,7 +11,7 @@ permissions:
   actions: read
 
 env:
-  SITE_NAME: resume-preview
+  SITE_NAME: playful-malabi-886f55
 
 jobs:
   preview:
