@@ -31,6 +31,7 @@ jobs:
             typ:
               - '**/*.typ'
               - 'build.py'
+              - '.github/workflows/*.yml'
             yml:
               - 'users/*.yaml'
 
@@ -38,7 +39,7 @@ jobs:
         if: github.event.action != 'closed'
         run: |
           if [[ "${{ steps.changed-files.outputs.typ_any_changed }}" == "true" ]]; then
-            echo "🔧 Изменены файлы шаблонов или скрипт сборки (.typ / build.py). Пересобираем ВСЁ."
+            echo "🔧 Изменены файлы шаблонов, скрипт сборки или workflow (.typ / build.py / .github/workflows). Пересобираем ВСЁ."
             python build.py build
           elif [[ "${{ steps.changed-files.outputs.yml_any_changed }}" == "true" ]]; then
             echo "📄 Изменены только файлы резюме. Собираем только их."
