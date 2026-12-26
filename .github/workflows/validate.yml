@@ -11,9 +11,35 @@ permissions:
   actions: read
 
 jobs:
-  validate:
-    if: github.event_name == 'pull_request'
+  detect-changes:
     runs-on: ubuntu-latest
+    outputs:
+      non-users-changed: ${{ steps.changed.outputs.non_users_any_changed }}
+      users-changed: ${{ steps.changed.outputs.users_any_changed }}
+      changed-yml-files: ${{ steps.changed.outputs.users_all_changed_files }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get changed files
+        id: changed
+        uses: tj-actions/changed-files@v44
+        with:
+          files_yaml: |
+            non_users:
+              - '**/*.typ'
+              - 'build.py'
+              - '.github/workflows/*.yml'
+            users:
+              - 'users/*.yaml'
+
+  validate:
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    environment: ${{ needs.detect-changes.outputs.non-users-changed == 'true' && 'manual-approval' || '' }}
+    if: ${{ needs.detect-changes.outputs.non-users-changed == 'true' || needs.detect-changes.outputs.users-changed == 'true' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -23,29 +49,15 @@ jobs:
       - name: Setup Typst
         uses: typst-community/setup-typst@v3
 
-      - name: Get changed files
-        id: changed-files
-        uses: tj-actions/changed-files@v44
-        with:
-          files_yaml: |
-            typ:
-              - '**/*.typ'
-              - 'build.py'
-              - '.github/workflows/*.yml'
-            yml:
-              - 'users/*.yaml'
-
       - name: Build resumes
         if: github.event.action != 'closed'
         run: |
-          if [[ "${{ steps.changed-files.outputs.typ_any_changed }}" == "true" ]]; then
-            echo "🔧 Изменены файлы шаблонов, скрипт сборки или workflow (.typ / build.py / .github/workflows). Пересобираем ВСЁ."
+          if [[ "${{ needs.detect-changes.outputs.non-users-changed }}" == "true" ]]; then
+            echo "🔧 Изменены файлы шаблонов, скрипт сборки или workflow. Сборка требует ручного аппрува."
             python build.py build
-          elif [[ "${{ steps.changed-files.outputs.yml_any_changed }}" == "true" ]]; then
+          elif [[ "${{ needs.detect-changes.outputs.users-changed }}" == "true" ]]; then
             echo "📄 Изменены только файлы резюме. Собираем только их."
-            python build.py build --filter ${{ steps.changed-files.outputs.yml_all_changed_files }}
-          else
-            echo "ℹ️ Значимых файлов (yml/typ) не изменено. Сборка не требуется."
+            python build.py build --filter ${{ needs.detect-changes.outputs.changed-yml-files }}
           fi
 
       - name: Upload full site for preview
@@ -62,4 +74,3 @@ jobs:
         with:
           name: preview-pdfs
           path: '_site/*/*.pdf'
-
