@@ -49,7 +49,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install Netlify CLI
-        if: steps.pr.outputs.number != '' && steps.state.outputs.state == 'OPEN'
+        if: steps.pr.outputs.number != ''
         run: npm install -g netlify-cli
 
       - name: Deploy to Netlify
@@ -76,24 +76,48 @@ jobs:
 
             Ссылка обновляется при каждом пуше в ветку PR. Действует до закрытия или мерджа PR.
 
-      - name: Cleanup Netlify preview
+      - name: Prepare tombstone preview site
+        if: steps.pr.outputs.number != '' && steps.state.outputs.state != 'OPEN'
+        run: |
+          mkdir -p _tombstone
+          cp web/tombstone.html _tombstone/index.html
+
+      - name: Overwrite Netlify preview with tombstone
+        if: steps.pr.outputs.number != '' && steps.state.outputs.state != 'OPEN'
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          netlify deploy --dir=_tombstone --alias=pr-${{ steps.pr.outputs.number }} --prod=false --json
+
+      - name: Delete old Netlify deploys for PR
         if: steps.pr.outputs.number != '' && steps.state.outputs.state != 'OPEN'
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
         run: |
           PR_NUMBER="${{ steps.pr.outputs.number }}"
-          echo "Looking up Netlify deploy for PR: $PR_NUMBER"
-          DEPLOY_ID=$(curl -s -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
-            "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID/deploys" | \
-            jq -r --arg url "https://pr-$PR_NUMBER--" '.[] | select(.url | startswith($url)) | .id' | head -n1)
-          if [ -n "$DEPLOY_ID" ]; then
-            curl -s -X DELETE -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
-              "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID/deploys/$DEPLOY_ID"
-            echo "Deleted Netlify deploy $DEPLOY_ID for PR $PR_NUMBER"
-          else
-            echo "No Netlify deploy found for PR $PR_NUMBER"
-          fi
+          echo "Looking up Netlify deploys for PR: $PR_NUMBER"
+          PAGE=1
+          while true; do
+            RESPONSE=$(curl -sS -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
+              "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID/deploys?page=$PAGE&per_page=100")
+            DEPLOY_IDS=$(echo "$RESPONSE" | jq -r --arg url "https://pr-$PR_NUMBER--" '.[]? | select(.url | startswith($url)) | .id')
+            if [ -z "$DEPLOY_IDS" ]; then
+              break
+            fi
+            for DEPLOY_ID in $DEPLOY_IDS; do
+              STATUS=$(curl -sS -o /dev/null -w "%{http_code}" -X DELETE \
+                -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
+                "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID/deploys/$DEPLOY_ID")
+              if [ "$STATUS" = "200" ] || [ "$STATUS" = "204" ]; then
+                echo "Deleted Netlify deploy $DEPLOY_ID for PR $PR_NUMBER"
+              else
+                echo "Failed to delete Netlify deploy $DEPLOY_ID (HTTP $STATUS)"
+              fi
+            done
+            PAGE=$((PAGE + 1))
+          done
 
       - name: Update comment on cleanup
         if: steps.pr.outputs.number != '' && steps.state.outputs.state != 'OPEN'
@@ -104,4 +128,4 @@ jobs:
           message: |
             🧹 **Превью для этого PR удалено.**
 
-            Ссылка больше не обновляется. PDF-артефакты остаются доступными в истории прогонов Actions в течение срока хранения артефактов репозитория.
+            Ссылка больше не работает. PDF-артефакты остаются доступными в истории прогонов Actions в течение срока хранения артефактов репозитория.
