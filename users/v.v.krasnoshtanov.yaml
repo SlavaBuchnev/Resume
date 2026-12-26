@@ -102,7 +102,7 @@ templates:
           columns: ["60%", "40%"]
           gutter: "1.5em"
         header:
-          name-size: "0.7em"
+          name-size: "30pt"
     center: [about]
     left: [experience, projects, education]
     right: [portfolio, skills]
