@@ -1,0 +1,71 @@
+name: Cleanup stale previews
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get open PR numbers
+        id: prs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr list --repo ${{ github.repository }} --state open --json number --jq '.[].number' | jq -s . > open_prs.json
+          echo "Open PRs:"
+          cat open_prs.json
+
+      - name: Delete stale Netlify deploy previews
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          OPEN_PRS=$(cat open_prs.json)
+          PAGE=1
+          DELETED=0
+          KEPT=0
+
+          while true; do
+            RESPONSE=$(curl -sS -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
+              "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID/deploys?page=$PAGE&per_page=100")
+
+            # Берём только deploy preview вида pr-N--pre-resume.netlify.app
+            DEPLOYS=$(echo "$RESPONSE" | jq -c '.[]? | select(.url | test("^pr-[0-9]+--pre-resume\\.netlify\\.app$")) | {id: .id, url: .url, pr: (.url | capture("^pr-(?<n>[0-9]+)--").n | tonumber)}')
+
+            if [ -z "$DEPLOYS" ]; then
+              break
+            fi
+
+            while IFS= read -r deploy; do
+              [ -z "$deploy" ] && continue
+              PR_NUM=$(echo "$deploy" | jq -r '.pr')
+              DEPLOY_ID=$(echo "$deploy" | jq -r '.id')
+              URL=$(echo "$deploy" | jq -r '.url')
+
+              if echo "$OPEN_PRS" | jq -e --argjson n "$PR_NUM" 'index($n)' > /dev/null 2>&1; then
+                echo "Keep $URL (PR #$PR_NUM is open)"
+                KEPT=$((KEPT + 1))
+              else
+                echo "Delete $URL (PR #$PR_NUM is not open)"
+                STATUS=$(curl -sS -o /dev/null -w "%{http_code}" -X DELETE \
+                  -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
+                  "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID/deploys/$DEPLOY_ID")
+                if [ "$STATUS" = "200" ] || [ "$STATUS" = "204" ]; then
+                  echo "  -> deleted"
+                  DELETED=$((DELETED + 1))
+                else
+                  echo "  -> failed (HTTP $STATUS)"
+                fi
+              fi
+            done <<< "$DEPLOYS"
+
+            PAGE=$((PAGE + 1))
+          done
+
+          echo "Summary: kept=$KEPT, deleted=$DELETED"
