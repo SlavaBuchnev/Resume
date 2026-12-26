@@ -91,6 +91,18 @@ ru:
 # google-classic — две колонки, harvard — одна колонка на всю ширину.
 templates:
   google-classic:
+    settings:
+        text:
+          font: "Liberation Serif"
+          size: "12pt"
+        colors:
+          link: "#004488"
+          heading: "#1E4D8C"
+        layout:
+          columns: ["60%", "40%"]
+          gutter: "1.5em"
+        header:
+          name-size: "30pt"
     center: [about]
     left: [experience, projects, education]
     right: [portfolio, skills]
