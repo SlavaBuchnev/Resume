@@ -74,3 +74,14 @@ jobs:
         with:
           name: preview-pdfs
           path: '_site/*/*.pdf'
+
+      - name: Save PR number
+        if: github.event.action != 'closed'
+        run: echo "${{ github.event.number }}" > pr-number.txt
+
+      - name: Upload PR number
+        if: github.event.action != 'closed'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-number
+          path: pr-number.txt

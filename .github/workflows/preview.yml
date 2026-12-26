@@ -18,15 +18,37 @@ jobs:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
+      - name: Download PR number artifact
+        id: download-pr-number
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: pr-number
+          path: /tmp/pr-number
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Determine PR number and branch
         id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           PR_NUMBER=$(echo '${{ toJson(github.event.workflow_run.pull_requests) }}' | jq -r '.[0].number // empty')
           PR_BRANCH=$(echo '${{ toJson(github.event.workflow_run.pull_requests) }}' | jq -r '.[0].head.ref // empty')
+
+          if [ -z "$PR_NUMBER" ] && [ -f /tmp/pr-number/pr-number.txt ]; then
+            PR_NUMBER=$(cat /tmp/pr-number/pr-number.txt | tr -d '[:space:]')
+          fi
+
           if [ -z "$PR_NUMBER" ]; then
-            echo "No PR number found in workflow_run payload. Skipping."
+            echo "No PR number found in workflow_run payload or artifact. Skipping."
             exit 0
           fi
+
+          if [ -z "$PR_BRANCH" ]; then
+            PR_BRANCH=$(gh pr view "$PR_NUMBER" --repo ${{ github.repository }} --json headRefName --jq '.headRefName')
+          fi
+
           echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
           echo "branch=$PR_BRANCH" >> "$GITHUB_OUTPUT"
 
