@@ -22,6 +22,7 @@
 │   │                     # валидирует YAML, выбирает язык/раскладку и рендерит
 │   ├── schema.typ        # Схемы данных и валидатор. Ошибки → panic с сообщением на русском
 │   ├── router.typ        # Коммутатор шаблонов: словарь имя → функция resume(data)
+│   ├── config.typ        # Парсеры и слияние пользовательских настроек шаблонов
 │   └── list.typ          # Служебный файл для build.py: metadata(<resume-config>) со
 │                         # списком языков и шаблонов файла пользователя
 ├── templates/            # Шаблоны верстки
@@ -48,16 +49,20 @@
 генерирует `_site/resumes.json` (группировка по пользователям) и копирует `web/` в `_site`.
 
 Данные, которые шаблон получает на вход (результат `select-resume`):
-словарь с ключами `meta` (lang, name, title, contacts), `center`, `left`, `right`
-(массивы типизированных блоков `{type, title, data}`).
+словарь с ключами `meta` (lang, name, title, contacts), `settings` (пользовательские
+настройки шаблона), `center`, `left`, `right` (массивы типизированных блоков
+`{type, title, data}`).
 
 Формат `users/{фио}.yaml`:
 - Секции языков верхнего уровня (любые имена, напр. `ru:`, `en:`), внутри каждой: `name`, `title`,
   `contacts` (массив строк) и `blocks` — словарь имя → `{type, title, data}`.
   Набор имён блоков обязан совпадать во всех языках.
-- `templates:` — словарь имя-шаблона → раскладка: словарь колонок `center`/`left`/`right`
-  со списками имён блоков. Явная раскладка обязательна; каждый блок должен использоваться
-  хотя бы в одном шаблоне, иначе panic (защита от опечаток).
+- `templates:` — словарь имя-шаблона → описание шаблона. Обязательные ключи:
+  раскладка `center`/`left`/`right` со списками имён блоков. Опционально `settings:` —
+  частичное переопределение визуальных параметров шаблона (шрифт, цвета, поля,
+  отступы, ширина колонок и др.); неуказанные ключи берутся из дефолтов шаблона.
+  Явная раскладка обязательна; каждый блок должен использоваться хотя бы в одном
+  шаблоне, иначе panic (защита от опечаток).
 
 ## Команды сборки и проверки
 
@@ -124,11 +129,10 @@ typst compile tools/main.typ output.pdf --root . \
   на GitHub Pages (permissions: pages + id-token). Сайт: `slavabuchnev.github.io/Resume`.
 - **Pull Request в `main`** → `.github/workflows/validate.yml`: типизированная сборка
   (всё / только изменённые `users/*.yaml`), артефакт `_site/` (`preview-site`) и артефакты PDF.
-  Тот же файл содержит job `preview`, который по `workflow_run` после успешного `validate.yml`
-  деплоит `_site/` на Netlify (`resume-preview`) с alias `pr-<номер>` и оставляет sticky-комментарь
-  со ссылкой `https://pr-<номер>--resume-preview.netlify.app` и названием ветки.
-  При закрытии/мердже PR удаляет deploy через Netlify API. Требует секретов `NETLIFY_SITE_ID`
-  и `NETLIFY_AUTH_TOKEN`.
+- **`workflow_run` после успешного `Validate PR`** → `.github/workflows/preview.yml`: деплоит `_site/`
+  на Netlify (`pre-resume`) с alias `pr-<номер>` и оставляет sticky-комментарий со ссылкой
+  `https://pr-<номер>--pre-resume.netlify.app` и названием ветки. При закрытии/мердже PR удаляет
+  deploy через Netlify API. Требует секретов `NETLIFY_SITE_ID` и `NETLIFY_AUTH_TOKEN`.
 
 ## Замечания по безопасности
 

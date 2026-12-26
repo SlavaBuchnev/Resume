@@ -70,6 +70,50 @@ templates:
     center: [about, experience, skills]
 ```
 
+### Настройки шаблона
+Каждый шаблон поддерживает опциональный ключ `settings` — частичное переопределение визуальных параметров (шрифт, размер, цвета, поля, отступы, ширина колонок и др.). Неуказанные ключи берутся из дефолтов шаблона.
+
+```yaml
+templates:
+  google-classic:
+    settings:
+      text:
+        font: "Liberation Serif"
+        size: "12pt"
+      colors:
+        link: "#004488"
+        heading: "#1E4D8C"
+      layout:
+        columns: ["60%", "40%"]
+        gutter: "1.5em"
+    center: [about]
+    left: [experience]
+    right: [skills]
+```
+
+Поддерживаемые параметры:
+* `page.paper` — строка (например, `"a4"`).
+* `page.margin.left/right/top/bottom` — строки с единицами (`"1.5cm"`, `"1cm"`).
+* `text.font` — строка с именем шрифта.
+* `text.size` — строка с размером (`"12pt"`).
+* `text.justify` — `true`/`false`.
+* `text.leading` — строка с межстрочным интервалом (`"0.55em"`).
+* `colors.link` / `colors.heading` / `colors.header-line` / `colors.section-line` — hex-цвета (`"#0055CC"`).
+* `header.name-size` / `header.title-size` / `header.contacts-size` — размеры шрифта в шапке.
+* `header.spacing-after-name` / `header.spacing-after-title` / `header.spacing-after-contacts` — отступы в шапке.
+* `header.grid-columns` — массив строк (`["auto", "1fr"]`, используется в `google-classic`).
+* `header.grid-gutter` — отступ между колонками шапки.
+* `header.line-stroke` — толщина линии под шапкой (`"1pt"`, используется в `harvard`).
+* `header.line-spacing-after` — отступ после линии под шапкой.
+* `section.heading-size` — размер шрифта заголовка секции.
+* `section.spacing-above` / `section.spacing-below` — отступы вокруг заголовка секции.
+* `section.line-stroke` — толщина линии под заголовком секции (`"0.5pt"`, используется в `harvard`).
+* `section.line-spacing-before` / `section.line-spacing-after` — корректировка отступов линии.
+* `section.entry-spacing` — отступ между элементами внутри `experience`/`projects`/`education`.
+* `section.block-spacing` — отступ после `portfolio`/`awards`.
+* `layout.columns` — массив ширин колонок (`["65%", "35%"]`, используется в `google-classic`).
+* `layout.gutter` — отступ между колонками.
+
 ### Правила
 * ⚠️ Используйте только пробелы для отступов (не Tab). Строки с `@` или `+` берите в кавычки. Не оставляйте текст `???` (платформа не даст собрать PDF с пустыми полями).
 * Набор имён блоков (`blocks`) должен совпадать во всех языках — раскладка `templates:` общая для всех языков.

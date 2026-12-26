@@ -111,6 +111,15 @@ ru:
 # google-classic — две колонки, harvard — одна колонка на всю ширину.
 templates:
   google-classic:
+    # Пример частичного переопределения стилей шаблона.
+    # Все неуказанные ключи берутся из дефолтов google-classic.
+    settings:
+      colors:
+        link: "#004488"
+        heading: "#1E4D8C"
+      layout:
+        columns: ["60%", "40%"]
+        gutter: "1.5em"
     center: [about]
     left: [experience, projects, education]
     right: [portfolio, awards, skills]
