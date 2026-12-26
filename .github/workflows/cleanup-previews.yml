@@ -35,9 +35,16 @@ jobs:
             RESPONSE=$(curl -sS -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
               "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID/deploys?page=$PAGE&per_page=100")
 
+            # Debug: показать все URL, которые вернул API
+            echo "All deploy URLs on page $PAGE:"
+            echo "$RESPONSE" | jq -r '.[]? | .url' | head -20
+
             # Берём только deploy preview вида https://pr-N--pre-resume.netlify.app
             DEPLOYS=$(echo "$RESPONSE" | jq -c '.[]? | select(.url | test("^https://pr-[0-9]+--pre-resume\\.netlify\\.app/?$")) | {id: .id, url: .url, pr: (.url | capture("^https://pr-(?<n>[0-9]+)--").n | tonumber)}')
 
+            echo "Matched deploy previews:"
+            echo "$DEPLOYS"
+          
             if [ -z "$DEPLOYS" ]; then
               break
             fi
