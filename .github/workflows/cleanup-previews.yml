@@ -89,7 +89,7 @@ jobs:
             fi
 
             echo "Tombstone PR #$PR_NUM ($URL)"
-            netlify deploy --dir=_tombstone --alias="pr-$PR_NUM" --prod=false --json > /dev/null
+            netlify deploy --dir=_tombstone --alias="pr-$PR_NUM" --json > /dev/null
             TOMBSTONED=$((TOMBSTONED + 1))
           done < <(echo "$CLOSED_PRS" | jq -r '.[]')
 
