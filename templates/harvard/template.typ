@@ -99,8 +99,8 @@
   v(config.header.spacing-after-contacts)
 
   if config.header.line-stroke > 0pt [
-    line(length: 100%, stroke: (paint: config.colors.header-line, thickness: config.header.line-stroke))
-    v(config.header.line-spacing-after)
+    #line(length: 100%, stroke: (paint: config.colors.header-line, thickness: config.header.line-stroke))
+    #v(config.header.line-spacing-after)
   ]
 
   for section in data.center { render-section-base(config, section) }
