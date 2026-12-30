@@ -1,4 +1,4 @@
-name: Validate PR
+name: Validate and Preview PR
 
 on:
   pull_request:
@@ -9,6 +9,9 @@ permissions:
   contents: read
   pull-requests: write
   actions: read
+
+env:
+  NETLIFY_SITE_NAME: pre-resume
 
 jobs:
   detect-changes:
@@ -35,7 +38,7 @@ jobs:
             users:
               - 'users/*.yaml'
 
-  validate:
+  build:
     needs: detect-changes
     runs-on: ubuntu-latest
     environment: ${{ needs.detect-changes.outputs.non-users-changed == 'true' && 'manual-approval' || '' }}
@@ -50,7 +53,6 @@ jobs:
         uses: typst-community/setup-typst@v3
 
       - name: Build resumes
-        if: github.event.action != 'closed'
         run: |
           if [[ "${{ needs.detect-changes.outputs.non-users-changed }}" == "true" ]]; then
             echo "🔧 Изменены файлы шаблонов, скрипт сборки или workflow. Сборка требует ручного аппрува."
@@ -61,7 +63,7 @@ jobs:
           fi
 
       - name: Upload full site for preview
-        if: success() && github.event.action != 'closed'
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: preview-site
@@ -69,19 +71,51 @@ jobs:
           include-hidden-files: true
 
       - name: Upload PDFs for review
-        if: success() && github.event.action != 'closed'
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: preview-pdfs
           path: '_site/*/*.pdf'
 
-      - name: Save PR number
-        if: github.event.action != 'closed'
-        run: echo "${{ github.event.number }}" > pr-number.txt
-
-      - name: Upload PR number
-        if: github.event.action != 'closed'
-        uses: actions/upload-artifact@v4
+  deploy-preview:
+    name: Deploy preview to Netlify
+    needs: build
+    runs-on: ubuntu-latest
+    environment: netlify-preview
+    if: ${{ needs.build.result == 'success' && github.event.pull_request.state == 'open' && github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - name: Download preview site
+        uses: actions/download-artifact@v4
         with:
-          name: pr-number
-          path: pr-number.txt
+          name: preview-site
+          path: _site
+
+      - name: Install Netlify CLI
+        run: npm install -g netlify-cli
+
+      - name: Deploy to Netlify
+        id: deploy
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          netlify deploy --dir=_site --alias=pr-${{ github.event.number }} --json
+
+      - name: Comment preview link
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          number: ${{ github.event.number }}
+          header: netlify-preview
+          message: |
+            🌐 **Превью сайта для этого PR**
+
+            URL: https://pr-${{ github.event.number }}--${{ env.NETLIFY_SITE_NAME }}.netlify.app
+
+            Ветка: `${{ github.head_ref }}` ([смотреть изменения](https://github.com/${{ github.repository }}/tree/${{ github.head_ref }}))
+
+            **Когда изменения будут применены:**
+            - Превью выше развёрнуто автоматически после успешной сборки этого PR.
+            - Оно обновляется при каждом пуше в ветку `${{ github.head_ref }}`.
+            - После мерджа PR в `main` изменения появятся на основном сайте (GitHub Pages).
+
+            Устаревшие preview удаляются раз в сутки.

@@ -26,7 +26,7 @@
 │   └── list.typ          # Служебный файл для build.py: metadata(<resume-config>) со
 │                         # списком языков и шаблонов файла пользователя
 ├── templates/            # Шаблоны верстки
-│   ├── google-classic/   # settings.typ (стили) + template.typ (макет)
+│   ├── google-classic/   # defaults.yaml (дефолты) + settings.typ (загрузка стилей) + template.typ (макет)
 │   └── harvard/          # та же структура
 ├── users/                # Контент резюме: один файл {фио}.yaml на человека
 │   ├── example.yaml      # Демонстрационный файл (образец для заполнения)
@@ -96,7 +96,9 @@ typst compile tools/main.typ output.pdf --root . \
    блоков у языков). Падающая компиляция = непройденный тест.
 2. **CI `validate.yml`** на Pull Request в `main`: если менялись `.typ` или `build.py` —
    пересобирается всё, если только `users/*.yaml` — только изменённые файлы (`--filter`).
-   PDF-артефакты прикладываются к прогону, результат пишется комментарием в PR.
+   PDF-артефакты прикладываются к прогону, после успешной сборки в тот же workflow
+   деплоится превью на Netlify и в PR добавляется комментарий со ссылкой и пояснением,
+   когда изменения будут применены.
 3. Локально достаточно прогнать `python3 build.py build` — он упадёт с понятной ошибкой,
    если какой-то YAML или шаблон сломан.
 
@@ -114,7 +116,8 @@ typst compile tools/main.typ output.pdf --root . \
   блоков в PDF; один блок нельзя указать дважды в одном шаблоне.
 - Типы блоков с `data`-массивом: `experience`, `projects`, `education`, `awards`, `skills`
   (схемы полей — в `tools/schema.typ`); типы со строкой: `text`, `portfolio`.
-- **Новый шаблон** (для мейнтейнера): папка `templates/{name}/` с `settings.typ` и `template.typ`;
+- **Новый шаблон** (для мейнтейнера): папка `templates/{name}/` с `defaults.yaml` (дефолтные стили),
+  `settings.typ` (загрузка дефолтов и слияние с пользовательскими настройками) и `template.typ`;
   в `template.typ` обязательна функция `resume(data)`, принимающая `meta`, `center`, `left`, `right`;
   затем импорт и запись в словарь `templates` в `tools/router.typ`. Каждый шаблон должен поддерживать
   все типы блоков из `tools/schema.typ` (словарь `renderers`).
@@ -128,11 +131,13 @@ typst compile tools/main.typ output.pdf --root . \
 - **Push в `main`** → `.github/workflows/deploy.yml`: `python build.py build`, публикация `_site/`
   на GitHub Pages (permissions: pages + id-token). Сайт: `slavabuchnev.github.io/Resume`.
 - **Pull Request в `main`** → `.github/workflows/validate.yml`: типизированная сборка
-  (всё / только изменённые `users/*.yaml`), артефакт `_site/` (`preview-site`) и артефакты PDF.
-- **`workflow_run` после успешного `Validate PR`** → `.github/workflows/preview.yml`: деплоит `_site/`
-  на Netlify (`pre-resume`) с alias `pr-<номер>` и оставляет sticky-комментарий со ссылкой
-  `https://pr-<номер>--pre-resume.netlify.app` и названием ветки. При закрытии/мердже PR удаляет
-  deploy через Netlify API. Требует секретов `NETLIFY_SITE_ID` и `NETLIFY_AUTH_TOKEN`.
+  (всё / только изменённые `users/*.yaml`), артефакты `_site/` и PDF, а затем деплой превью
+  на Netlify (`pre-resume`) с alias `pr-<номер>`. Оставляет sticky-комментарий со ссылкой
+  `https://pr-<номер>--pre-resume.netlify.app`, названием ветки и пояснением, когда изменения
+  будут применены (превью — сразу, основной сайт — после мерджа в `main`).
+  Требует секретов `NETLIFY_SITE_ID` и `NETLIFY_AUTH_TOKEN`.
+- **Cleanup previews** → `.github/workflows/cleanup-previews.yml`: раз в сутки заменяет preview
+  закрытых PR на заглушку.
 
 ## Замечания по безопасности
 
