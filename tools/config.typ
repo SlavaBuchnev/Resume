@@ -69,12 +69,35 @@
   rgb(r, g, b)
 }
 
-// Преобразует строку "true"/"false" или boolean в boolean.
-#let parse-bool(s) = {
-  if type(s) == bool { return s }
-  if s == "true" { true }
-  else if s == "false" { false }
-  else { panic("Ожидалось true/false, получено: " + repr(s)) }
+// Рекурсивно приводит значения из YAML к типам Typst по шаблону значения.
+// Используется для загрузки defaults.yaml без явной схемы в settings.typ.
+#let infer-value(key: "", val) = {
+  if val == none { none }
+  else if type(val) == bool { val }
+  else if type(val) == int or type(val) == float { val }
+  else if type(val) == str {
+    let s = val.trim()
+    if s == "" { s }
+    else if s == "true" { true }
+    else if s == "false" { false }
+    else if s == "auto" { auto }
+    else if s.starts-with("#") { parse-color(s) }
+    else if key == "grid-columns" or key == "columns" { parse-grid-column(s) }
+    else {
+      let units = ("pt", "cm", "mm", "in", "em", "%")
+      let unit = units.find(u => s.ends-with(u))
+      if unit != none { parse-length(s) } else { s }
+    }
+  }
+  else if type(val) == array {
+    val.map(v => infer-value(key: key, v))
+  }
+  else if type(val) == dictionary {
+    let result = (:)
+    for (k, v) in val { result.insert(k, infer-value(key: k, v)) }
+    result
+  }
+  else { val }
 }
 
 // Рекурсивно заменяет в defaults значения из user.
@@ -95,35 +118,3 @@
   result
 }
 
-// Рекурсивно приводит значения конфига к типам из схемы defaults.
-#let coerce-config(config, schema) = {
-  let result = (:)
-  for key in config.keys() {
-    let schema-val = schema.at(key)
-    let user-val = config.at(key)
-    if type(schema-val) == dictionary {
-      result.insert(key, coerce-config(user-val, schema-val))
-    } else if type(schema-val) == array {
-      let coerced-array = if schema-val.len() == 0 {
-        user-val
-      } else {
-        let elem-type = type(schema-val.at(0))
-        user-val.map(v => {
-          if elem-type == length or elem-type == relative or elem-type == ratio { parse-length(v) }
-          else if elem-type == color { parse-color(v) }
-          else if elem-type == type(auto) or elem-type == fraction { parse-grid-column(v) }
-          else { v }
-        })
-      }
-      result.insert(key, coerced-array)
-    } else {
-      let schema-type = type(schema-val)
-      let coerced = if schema-type == length or schema-type == relative or schema-type == ratio { parse-length(user-val) }
-        else if schema-type == color { parse-color(user-val) }
-        else if schema-type == bool { parse-bool(user-val) }
-        else { user-val }
-      result.insert(key, coerced)
-    }
-  }
-  result
-}
